@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Linkpage</title>
+  <meta charset="utf-8">
+  <style id="main-style">
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      flex-direction: column;
+      transition: background-color 0.3s, color 0.3s;
+      margin: 0;
+      min-height: 100vh;
+    }
+
+    .top-controls {
+        padding: 1em;
+        border: 1px solid;
+        margin: 1em;
+        text-align: center;
+    }
+
+    #error-message {
+        font-weight: bold;
+        display: none;
+    }
+
+    .bot{
+      display: flex;
+      position: fixed;
+      bottom: 0;
+      width: 100%;
+      align-items: center;
+      justify-content: center;
+    }
+    .flex-container {
+      display: flex;
+      align-content: 'flex-end';
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-self: flex-end;
+      padding: 1em;
+    }
+    .cat-box {
+      margin: 10px;
+      padding: 20px;
+      border-style: solid;
+    }
+
+    input, button, select {
+      padding: 0.5em;
+      font-size: 1em;
+      margin: 0.2em;
+    }
+
+    button, select {
+      cursor: pointer;
+    }
+
+    #import-input {
+      display: none;
+    }
+
+    .delete-link {
+      cursor: pointer;
+      margin-left: 10px;
+      font-weight: bold;
+    }
+  </style>
+  <style id="themes-style"></style>
+</head>
+<body>
+  <h1>Linkpage</h1>
+
+  <div class="top-controls">
+    <form id="add-link-form">
+      <input type="text" id="new-link" placeholder="name|url or just url" size="40">
+      <input type="text" id="new-link-category" placeholder="Category">
+      <button type="submit">Add Link</button>
+    </form>
+    <p id="error-message"></p>
+    <div>
+      <button id="export-html-button" class="highlight-button">Export to HTML</button>
+      <button id="export-json-button">Export to JSON</button>
+      <button id="import-button">Import from JSON</button>
+      <button id="reset-button">Reset to Defaults</button>
+      <select id="theme-switcher"></select>
+    </div>
+  </div>
+  <input type="file" id="import-input" accept=".json">
+
+  <div class="bot">
+    <div class="flex-container" id="links-container">
+    </div>
+  </div>
+
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const linksContainer = document.getElementById('links-container');
+      const addLinkForm = document.getElementById('add-link-form');
+      const errorMessage = document.getElementById('error-message');
+      const exportHtmlButton = document.getElementById('export-html-button');
+      const exportJsonButton = document.getElementById('export-json-button');
+      const importButton = document.getElementById('import-button');
+      const importInput = document.getElementById('import-input');
+      const resetButton = document.getElementById('reset-button');
+      const themeSwitcher = document.getElementById('theme-switcher');
+      const themesStyle = document.getElementById('themes-style');
+      const body = document.body;
+
+      const base16csv = `3024,090300,3a3432,4a4543,5c5855,807d7c,a5a2a2,d6d5d4,f7f7f7,db2d20,e8bbd0,fded02,01a252,b5e4f4,01a0e4,a16a94,cdab53,
+apathy,031A16,0B342D,184E45,2B685E,5F9C92,81B5AC,A7CEC8,D2E7E4,3E9688,3E7996,3E4C96,883E96,963E4C,96883E,4C963E,3E965B,
+ashes,1C2023,393F45,565E65,747C84,ADB3BA,C7CCD1,DFE2E5,F3F4F5,C7AE95,C7C795,AEC795,95C7AE,95AEC7,AE95C7,C795AE,C79595,
+atelier-cave,19171c,26232a,585260,655f6d,7e7887,8b8792,e2dfe7,efecf4,be4678,aa573c,a06e3b,2a9292,398bc6,576ddb,955ae7,bf40bf,
+bespin,28211c,36312e,5e5d5c,666666,797977,8a8986,9d9b97,baae9e,cf6a4c,cf7d34,f9ee98,54be0d,afc4db,5ea6ea,9b859d,937121,
+dracula,282936,3a3c4e,4d4f68,626483,62d6e8,e9e9f4,f1f2f8,f7f7fb,ea51b2,b45bcf,00f769,ebff87,a1efe4,62d6e8,b45bcf,00f769,
+github,ffffff,f5f5f5,c8c8fa,969896,e8e8e8,333333,ffffff,ffffff,ed6a43,0086b3,795da3,183691,183691,795da3,a71d5d,333333,
+greenscreen,001100,003300,005500,007700,009900,00bb00,00dd00,00ff00,007700,009900,007700,00bb00,005500,009900,00bb00,005500,
+gruvbox-dark-hard,1d2021,3c3836,504945,665c54,bdae93,d5c4a1,ebdbb2,fbf1c7,fb4934,fe8019,fabd2f,b8bb26,8ec07c,83a598,d3869b,d65d0e,
+gruvbox-light-hard,f9f5d7,ebdbb2,d5c4a1,bdae93,665c54,504945,3c3836,282828,9d0006,af3a03,b57614,79740e,427b58,076678,8f3f71,d65d0e,
+harmonic-dark,0b1c2c,223b54,405c79,627e99,aabcce,cbd6e2,e5ebf1,f7f9fb,bf8b56,bfbf56,8bbf56,56bf8b,568bbf,8b56bf,bf568b,bf5656,
+harmonic-light,f7f9fb,e5ebf1,cbd6e2,aabcce,627e99,405c79,223b54,0b1c2c,bf8b56,bfbf56,8bbf56,56bf8b,568bbf,8b56bf,bf568b,bf5656,
+hopscotch,322931,433b42,5c545b,797379,989498,b9b5b8,d5d3d5,ffffff,dd464c,fd8b19,fdcc59,8fc13e,149b93,1290bf,c85e7c,b33508,
+monokai,272822,383830,49483e,75715e,a59f85,f8f8f2,f5f4f1,f9f8f5,f92672,fd971f,f4bf75,a6e22e,a1efe4,66d9ef,ae81ff,cc6633,
+nord,2E3440,3B4252,434C5E,4C566A,D8DEE9,E5E9F0,ECEFF4,8FBCBB,BF616A,D08770,EBCB8B,A3BE8C,88C0D0,81A1C1,B48EAD,5E81AC,
+oceanicnext,1B2B34,343D46,4F5B66,65737E,A7ADBA,C0C5CE,CDD3DE,D8DEE9,EC5f67,F99157,FAC863,99C794,5FB3B3,6699CC,C594C5,AB7967,
+onedark,282c34,353b45,3e4451,545862,565c64,abb2bf,b6bdca,c8ccd4,e06c75,d19a66,e5c07b,98c379,56b6c2,61afef,c678dd,be5046,
+one-light,fafafa,f0f0f1,e5e5e6,a0a1a7,696c77,383a42,202227,090a0b,ca1243,d75f00,c18401,50a14f,0184bc,4078f2,a626a4,986801,
+solarized-dark,002b36,073642,586e75,657b83,839496,93a1a1,eee8d5,fdf6e3,dc322f,cb4b16,b58900,859900,2aa198,268bd2,6c71c4,d33682,
+solarized-light,fdf6e3,eee8d5,93a1a1,839496,657b83,586e75,073642,002b36,dc322f,cb4b16,b58900,859900,2aa198,268bd2,6c71c4,d33682,
+tomorrow-night,1d1f21,282a2e,373b41,969896,b4b7b4,c5c8c6,e0e0e0,ffffff,cc6666,de935f,f0c674,b5bd68,8abeb7,81a2be,b294bb,a3685a,
+zenburn,383838,404040,606060,6f6f6f,808080,dcdccc,c0c0c0,ffffff,dca3a3,dfaf8f,e0cf9f,5f7f5f,93e0e3,7cb8bb,dc8cc3,000000`;
+      
+      const themes = [];
+      let css = '';
+      const colorWords = ["one", "two", "three", "four", "five", "six", "seven", "eight"];
+
+      base16csv.split('\n').forEach(line => {
+        const parts = line.split(',');
+        const themeName = parts[0];
+        const colors = parts.slice(1).map(c => `#${c}`);
+        themes.push(themeName);
+
+        const themeClass = `.theme-${themeName}`;
+        css += `${themeClass} { background-color: ${colors[0]}; color: ${colors[4]}; } `;
+        css += `${themeClass} .flex-container { background-color: ${colors[2]}; } `;
+        css += `${themeClass} .top-controls { background-color: ${colors[1]}; border-color: ${colors[3]}; }`;
+        css += `${themeClass} input, ${themeClass} button, ${themeClass} select { background-color: ${colors[0]}; color: ${colors[4]}; border-color: ${colors[3]}; }`;
+        css += `${themeClass} #error-message { color: ${colors[8]}; }`;
+        css += `${themeClass} .delete-link { color: ${colors[8]}; }`;
+        let highlightColor = colors[13]; // Use a secondary accent color for a less extreme highlight
+        if (themeName === 'solarized-dark') {
+            highlightColor = '#2aa198'; // Use cyan for solarized-dark
+        }
+        css += `${themeClass} .highlight-button { background-color: ${highlightColor}; color: ${colors[0]}; border-color: ${highlightColor}; }`;
+        
+        colorWords.forEach((word, i) => {
+            css += `${themeClass} .cat-box.${word} { background-color: ${colors[1]}; color: ${colors[8 + i]}; border-color: ${colors[8+i]}; } `;
+            css += `${themeClass} .cat-box.${word} a { color: ${colors[8 + i]}; } `;
+        });
+      });
+      themesStyle.innerHTML = css;
+
+      themes.forEach(theme => {
+        const option = document.createElement('option');
+        option.value = theme;
+        option.textContent = theme;
+        themeSwitcher.appendChild(option);
+      });
+
+
+      const defaultData = {
+        "me": [
+          "blog|https://monkyyyscience.substack.com",
+          "github.repositories|https://github.com/crazymonkyyy?tab=repositories",
+          "example code|https://github.com/crazymonkyyy/dingbats/tree/master/.dev/intendedsolutions",
+          "gists|https://gist.github.com/crazymonkyyy"
+        ],
+        "dlang": [
+          "dlang.org|https://dlang.org/",
+          "forum|https://forum.dlang.org/",
+          "docs|https://dlang.org/spec/spec.html",
+          "tour|https://tour.dlang.org/"
+        ],
+        "programming": [
+          "stackoverflow|https://stackoverflow.com/",
+          "dev.to|https://dev.to/",
+          "freecodecamp|https://www.freecodecamp.org/",
+          "w3schools|https://www.w3schools.com/",
+          "raylib.cheatsheet|https://www.raylib.com/cheatsheet/cheatsheet.html",
+          "programming in d|http://ddili.org/ders/d.en/index.html",
+          "adr sreach|http://dpldocs.info/",
+          "phobos.algorithm|http://phobos.dpldocs.info/std.algorithm.html",
+          "phobos.range|http://phobos.dpldocs.info/std.range.html",
+          "dlang.spec|https://dlang.org/spec/spec.html"
+        ],
+        "learning": [
+          "coursera|https://www.coursera.org/",
+          "edx|https://www.edx.org/",
+          "udemy|https://www.udemy.com/",
+          "khan academy|https://www.khanacademy.org/"
+        ],
+        "tools": [
+          "codepen|https://codepen.io/",
+          "jsfiddle|https://jsfiddle.net/",
+          "regex101|https://regex101.com/",
+          "jsonlint|https://jsonlint.com/"
+        ],
+        "reference": [
+          "wikipedia|https://www.wikipedia.org/",
+          "mdn web docs|https://developer.mozilla.org/en-US/",
+          "google|https://www.google.com/"
+        ]
+      };
+
+      let data = JSON.parse(localStorage.getItem('links-data-v2'));
+      if (!data) {
+        data = JSON.parse(JSON.stringify(defaultData));
+        localStorage.setItem('links-data-v2', JSON.stringify(data));
+      }
+
+      function applyTheme(themeName) {
+          body.className = 'theme-' + themeName;
+          localStorage.setItem('theme', themeName);
+          themeSwitcher.value = themeName;
+      }
+      
+      const savedTheme = localStorage.getItem('theme');
+      if (savedTheme && themes.includes(savedTheme)) {
+          applyTheme(savedTheme);
+      } else {
+          const solarizedDarkThemeName = 'solarized-dark';
+          if (themes.includes(solarizedDarkThemeName)) {
+              applyTheme(solarizedDarkThemeName);
+          } else {
+              applyTheme(themes[0]); // Fallback to the first theme if solarized-dark is not found
+          }
+      }
+      themeSwitcher.addEventListener('change', (e) => applyTheme(e.target.value));
+
+
+      function humanname(s) {
+        const parts = s.split(/[^a-zA-Z0-9]/).filter(p => p.length > 0 && !["http", "https", "www", "com", "html", "mail", "boards"].includes(p));
+        if (parts.length === 0) return s;
+        if (parts.length > 1 && parts[0] === parts[parts.length - 1]) return parts[0];
+        if (parts.length > 1) return `${parts[0]}.${parts[parts.length - 1]}`;
+        return parts[0];
+      }
+
+      function renderLinks() {
+        linksContainer.innerHTML = '';
+        let colorIndex = 0;
+        for (const categoryName in data) {
+          const categoryDiv = document.createElement('div');
+          categoryDiv.className = `cat-box ${colorWords[colorIndex % colorWords.length]}`;
+          colorIndex++;
+          const categoryTitle = document.createElement('h2');
+          categoryTitle.textContent = categoryName;
+          categoryDiv.appendChild(categoryTitle);
+          data[categoryName].forEach((linkString, linkIndex) => {
+            let name, url;
+            if (linkString.includes('|')) {
+              [name, url] = linkString.split('|');
+            } else {
+              url = linkString;
+              name = humanname(url);
+            }
+            const linkElement = document.createElement('p');
+            const linkAnchor = document.createElement('a');
+            linkAnchor.href = url;
+            linkAnchor.textContent = name;
+            const deleteButton = document.createElement('span');
+            deleteButton.className = 'delete-link';
+            deleteButton.textContent = 'x';
+            deleteButton.dataset.category = categoryName;
+            deleteButton.dataset.linkIndex = linkIndex;
+            linkElement.appendChild(linkAnchor);
+            linkElement.appendChild(deleteButton);
+            categoryDiv.appendChild(linkElement);
+          });
+          linksContainer.appendChild(categoryDiv);
+        }
+      }
+
+      function deleteLink(category, index) {
+          data[category].splice(index, 1);
+          if (data[category].length === 0) delete data[category];
+          localStorage.setItem('links-data-v2', JSON.stringify(data));
+          renderLinks();
+      }
+
+      linksContainer.addEventListener('click', function(e) {
+        if (e.target.classList.contains('delete-link')) {
+            deleteLink(e.target.dataset.category, parseInt(e.target.dataset.linkIndex, 10));
+        }
+      });
+
+      function addLink(event) {
+        event.preventDefault();
+        const linkInput = document.getElementById('new-link');
+        const categoryInput = document.getElementById('new-link-category');
+        const linkString = linkInput.value;
+        const categoryName = categoryInput.value;
+        
+        if (!linkString || !categoryName) {
+            errorMessage.textContent = "Please fill out both fields.";
+            errorMessage.style.display = 'block';
+            return;
+        }
+        errorMessage.style.display = 'none';
+
+        if (!data[categoryName]) data[categoryName] = [];
+        data[categoryName].push(linkString);
+        localStorage.setItem('links-data-v2', JSON.stringify(data));
+        renderLinks();
+        linkInput.value = '';
+        categoryInput.value = '';
+      }
+
+      function exportToHtml() {
+        let html = `<!DOCTYPE html><html><head><title>Exported Links</title><style>${document.getElementById('main-style').innerHTML}${themesStyle.innerHTML}</style></head><body class="${body.className}"><div class="bot"><div class="flex-container">`;
+        let colorIndex = 0;
+        for (const categoryName in data) {
+          const colorClass = colorWords[colorIndex % colorWords.length];
+          colorIndex++;
+          html += `<div class="cat-box ${colorClass}"><h2>${categoryName}</h2>`;
+          data[categoryName].forEach(linkString => {
+            let name, url;
+            if (linkString.includes('|')) {
+              [name, url] = linkString.split('|');
+            } else {
+              url = linkString;
+              name = humanname(url);
+            }
+            html += `<p><a href="${url}">${name}</a></p>`;
+          });
+          html += `</div>`;
+        }
+        html += `</div></div></body></html>`;
+        const blob = new Blob([html], { type: 'text/html' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'links.html';
+        a.click();
+      }
+      
+      function exportToJson() {
+        const json = JSON.stringify(data, null, 2);
+        const blob = new Blob([json], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'links.json';
+        a.click();
+      }
+
+      function importFromFile(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          try {
+            const importedData = JSON.parse(e.target.result);
+            if (typeof importedData === 'object' && importedData !== null) {
+                data = importedData;
+                localStorage.setItem('links-data-v2', JSON.stringify(data));
+                renderLinks();
+            } else {
+                alert('Invalid JSON file.');
+            }
+          } catch (error) {
+            alert('Error parsing JSON file.');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      function resetToDefaults() {
+          if (confirm("Are you sure you want to reset to the default links? This cannot be undone.")) {
+              data = JSON.parse(JSON.stringify(defaultData));
+              localStorage.setItem('links-data-v2', JSON.stringify(data));
+              renderLinks();
+          }
+      }
+
+      addLinkForm.addEventListener('submit', addLink);
+      exportHtmlButton.addEventListener('click', exportToHtml);
+      exportJsonButton.addEventListener('click', exportToJson);
+      importButton.addEventListener('click', () => importInput.click());
+      resetButton.addEventListener('click', resetToDefaults);
+      importInput.addEventListener('change', importFromFile);
+      renderLinks();
+    });
+  </script>
+</body>
+</html>
